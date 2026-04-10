@@ -1,120 +1,195 @@
-// ... [imports remain the same]
-import React, { useEffect, useState } from 'react';
+// App.js
+import React, { useEffect, useMemo, useState } from 'react';
 import { auth, provider, db } from './firebase';
 import { signInWithPopup, signOut, signInWithEmailAndPassword } from 'firebase/auth';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, collection, addDoc, getDocs, Timestamp } from 'firebase/firestore';
 import LoginModal from './LoginModal';
+import { motion, AnimatePresence } from 'framer-motion';
+import { ShoppingCart, Heart, Search, Camera, User, Settings, LogOut, Package, RefreshCw, X, Menu, Sun, Moon, MapPin, Star } from 'lucide-react';
+import './App.css';
+
+
+
+// 👉 Put your Clarifai API key here
+const CLARIFAI_API_KEY = '69060d7da28e4391986f1e97df36cf03';
 
 function App() {
+  // ===== App State =====
   const [products, setProducts] = useState([]);
   const [cart, setCart] = useState([]);
   const [wishlist, setWishlist] = useState([]);
-  const [search, setSearch] = useState('');
-  const [category, setCategory] = useState('All');
-  const [location, setLocation] = useState('');
+  const [orderHistory, setOrderHistory] = useState([]);
   const [user, setUser] = useState(null);
+
+  // Auth modal + fields
   const [showLogin, setShowLogin] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
+
+  // Checkout fields
   const [pincode, setPincode] = useState('');
   const [address, setAddress] = useState('');
   const [paymentMode, setPaymentMode] = useState('UPI');
 
-  // 🔧 Settings States
-  const [showSettings, setShowSettings] = useState(false);
+  // UI/UX
   const [darkMode, setDarkMode] = useState(false);
   const [showOrders, setShowOrders] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [location, setLocation] = useState('your area');
+
+  // Image scan
+  const [scannedImage, setScannedImage] = useState(null);
+
+  // Replacement form
   const [showReplacementForm, setShowReplacementForm] = useState(false);
-  
+  const [replacementOrderId, setReplacementOrderId] = useState('');
+  const [replacementReason, setReplacementReason] = useState('');
 
-  
-const sampleProducts = [
-  // Electronics
-  { id: 1, name: 'Samsung Galaxy S21', category: 'Electronics', price: 699, image: '/samsung.png.avif' },
-  { id: 2, name: 'Sony WH-1000XM4', category: 'Electronics', price: 299, image: 'OPAC.jpg' },
-  { id: 3, name: 'iPad Pro', category: 'Electronics', price: 999, image: 'OIP.webp' },
-  { id: 4, name: 'MacBook Air', category: 'Electronics', price: 1299, image: 'opl.jpg' },
-  { id: 5, name: 'Dell XPS 13', category: 'Electronics', price: 1099, image: 'a.jpg' },
-  { id: 6, name: 'Canon EOS 1500D', category: 'Electronics', price: 549, image: 'b.webp' },
-  { id: 7, name: 'Bose SoundLink', category: 'Electronics', price: 199, image: 'c.jpg' },
-  { id: 8, name: 'Fitbit Versa 3', category: 'Electronics', price: 229, image: 'https://via.placeholder.com/200x150.png?text=Fitbit+Versa+3' },
-  { id: 9, name: 'Logitech MX Master 3', category: 'Electronics', price: 99, image: 'https://via.placeholder.com/200x150.png?text=Logitech+MX+Master+3' },
-  { id: 10, name: 'Apple AirPods Pro', category: 'Electronics', price: 249, image: 'https://via.placeholder.com/200x150.png?text=AirPods+Pro' },
+  // Search / Filters / Sorting
+  const [search, setSearch] = useState('');
+  const [category, setCategory] = useState('All');
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [minPrice, setMinPrice] = useState(0);
+  const [maxPrice, setMaxPrice] = useState(2000);
+  const [selectedBrands, setSelectedBrands] = useState([]);
+  const [minRating, setMinRating] = useState(0);
+  const [sortBy, setSortBy] = useState('default'); // default | lowToHigh | highToLow | newest | popular
 
-  // Clothing
-  { id: 11, name: "Levi's Denim Jacket", category: 'Clothing', price: 59, image: 'https://via.placeholder.com/200x150.png?text=Denim+Jacket' },
-  { id: 12, name: 'Nike Running Shoes', category: 'Clothing', price: 89, image: 'https://via.placeholder.com/200x150.png?text=Nike+Shoes' },
-  { id: 13, name: 'Adidas Hoodie', category: 'Clothing', price: 70, image: 'https://via.placeholder.com/200x150.png?text=Adidas+Hoodie' },
-  { id: 14, name: 'Puma Track Pants', category: 'Clothing', price: 45, image: 'https://via.placeholder.com/200x150.png?text=Puma+Pants' },
-  { id: 15, name: 'Zara T-Shirt', category: 'Clothing', price: 30, image: 'https://via.placeholder.com/200x150.png?text=Zara+Tee' },
-  { id: 16, name: 'H&M Shorts', category: 'Clothing', price: 25, image: 'https://via.placeholder.com/200x150.png?text=H%26M+Shorts' },
-  { id: 17, name: 'Uniqlo Jacket', category: 'Clothing', price: 80, image: 'https://via.placeholder.com/200x150.png?text=Uniqlo+Jacket' },
-  { id: 18, name: 'Under Armour Tee', category: 'Clothing', price: 28, image: 'https://via.placeholder.com/200x150.png?text=Under+Armour' },
-  { id: 19, name: 'GAP Jeans', category: 'Clothing', price: 55, image: 'https://via.placeholder.com/200x150.png?text=GAP+Jeans' },
-  { id: 20, name: 'Reebok Cap', category: 'Clothing', price: 20, image: 'https://via.placeholder.com/200x150.png?text=Reebok+Cap' },
+  // AI personalization
+  const [prefs, setPrefs] = useState(null); // {categoryCount:{}, brandCount:{}}
 
-  // Watches
-  { id: 21, name: 'Apple Watch Series 8', category: 'Watches', price: 399, image: 'https://via.placeholder.com/200x150.png?text=Apple+Watch+8' },
-  { id: 22, name: 'Casio G-Shock', category: 'Watches', price: 150, image: 'https://via.placeholder.com/200x150.png?text=Casio+G-Shock' },
-  { id: 23, name: 'Fossil Gen 6', category: 'Watches', price: 299, image: 'https://via.placeholder.com/200x150.png?text=Fossil+Gen+6' },
-  { id: 24, name: 'Garmin Instinct', category: 'Watches', price: 330, image: 'https://via.placeholder.com/200x150.png?text=Garmin+Instinct' },
-  { id: 25, name: 'Fitbit Charge 5', category: 'Watches', price: 179, image: 'https://via.placeholder.com/200x150.png?text=Fitbit+Charge+5' },
-  { id: 26, name: 'Samsung Galaxy Watch 5', category: 'Watches', price: 320, image: 'https://via.placeholder.com/200x150.png?text=Galaxy+Watch+5' },
-  { id: 27, name: 'Noise ColorFit Ultra', category: 'Watches', price: 60, image: 'https://via.placeholder.com/200x150.png?text=Noise+Ultra' },
-  { id: 28, name: 'Boat Watch Xtend', category: 'Watches', price: 55, image: 'https://via.placeholder.com/200x150.png?text=Boat+Xtend' },
-  { id: 29, name: 'Titan Edge', category: 'Watches', price: 220, image: 'https://via.placeholder.com/200x150.png?text=Titan+Edge' },
-  { id: 30, name: 'Timex Weekender', category: 'Watches', price: 90, image: 'https://via.placeholder.com/200x150.png?text=Timex+Weekender' },
+  // ===== Sample Catalog (you can replace with your API/DB) =====
+  const sampleProducts = [
+    // Electronics
+    { id: 1, name: 'Samsung Galaxy S21', category: 'Electronics', price: 699, image: '/samsung.png.avif', rating: 4.5 },
+    { id: 2, name: 'Sony WH-1000XM4', category: 'Electronics', price: 299, image: 'OPAC.jpg', rating: 4.7 },
+    { id: 3, name: 'iPad Pro', category: 'Electronics', price: 999, image: 'OIP.webp', rating: 4.6 },
+    { id: 4, name: 'MacBook Air', category: 'Electronics', price: 1299, image: 'opl.jpg', rating: 4.8 },
+    { id: 5, name: 'Dell XPS 13', category: 'Electronics', price: 1099, image: 'a.jpg', rating: 4.4 },
+    { id: 6, name: 'Canon EOS 1500D', category: 'Electronics', price: 549, image: 'b.webp', rating: 4.3 },
+    { id: 7, name: 'Bose SoundLink', category: 'Electronics', price: 199, image: 'c.jpg', rating: 4.2 },
+    { id: 8, name: 'Fitbit Versa 3', category: 'Electronics', price: 229, image: 'fitbit-versa-3.png', rating: 4.1 },
+    { id: 9, name: 'Logitech MX Master 3', category: 'Electronics', price: 99, image: 'download.webp', rating: 4.6 },
+    { id: 10, name: 'Apple AirPods Pro', category: 'Electronics', price: 249, image: 'airpodsmirror.jpg', rating: 4.7 },
 
-  // Home Appliances
-  { id: 31, name: 'LG Smart Refrigerator', category: 'Home Appliances', price: 1200, image: 'https://via.placeholder.com/200x150.png?text=LG+Fridge' },
-  { id: 32, name: 'IFB Washing Machine', category: 'Home Appliances', price: 699, image: 'https://via.placeholder.com/200x150.png?text=IFB+Washing+Machine' },
-  { id: 33, name: 'Samsung Microwave Oven', category: 'Home Appliances', price: 250, image: 'https://via.placeholder.com/200x150.png?text=Samsung+Microwave' },
-  { id: 34, name: 'Dyson Vacuum Cleaner', category: 'Home Appliances', price: 499, image: 'https://via.placeholder.com/200x150.png?text=Dyson+Vacuum' },
-  { id: 35, name: 'Philips Air Fryer', category: 'Home Appliances', price: 150, image: 'https://via.placeholder.com/200x150.png?text=Philips+Air+Fryer' },
-  { id: 36, name: 'Prestige Mixer Grinder', category: 'Home Appliances', price: 85, image: 'https://via.placeholder.com/200x150.png?text=Prestige+Mixer' },
-  { id: 37, name: 'Orient Ceiling Fan', category: 'Home Appliances', price: 60, image: 'https://via.placeholder.com/200x150.png?text=Orient+Fan' },
-  { id: 38, name: 'Whirlpool AC 1.5T', category: 'Home Appliances', price: 450, image: 'https://via.placeholder.com/200x150.png?text=Whirlpool+AC' },
-  { id: 39, name: 'Panasonic Water Purifier', category: 'Home Appliances', price: 120, image: 'https://via.placeholder.com/200x150.png?text=Panasonic+Purifier' },
-  { id: 40, name: 'Havells Geyser', category: 'Home Appliances', price: 160, image: 'https://via.placeholder.com/200x150.png?text=Havells+Geyser' }
-];
+    // Clothing
+    { id: 11, name: "Levi's Denim Jacket", category: 'Clothing', price: 59, image: '3115ac46f729461192db3e959330922e.webp', rating: 4.0 },
+    { id: 12, name: 'Nike Running Shoes', category: 'Clothing', price: 89, image: 'Nike-Running-Shoes.webp', rating: 4.3 },
+    { id: 13, name: 'Adidas Hoodie', category: 'Clothing', price: 70, image: 'Fit-Hoodie.avif', rating: 4.1 },
+    { id: 14, name: 'Puma Track Pants', category: 'Clothing', price: 45, image: 'Pants.avif', rating: 4.2 },
+    { id: 15, name: 'Zara T-Shirt', category: 'Clothing', price: 30, image: 'zara.webp', rating: 3.9 },
+    { id: 16, name: 'H&M Shorts', category: 'Clothing', price: 25, image: 'R.jpg', rating: 3.8 },
+    { id: 17, name: 'Uniqlo Jacket', category: 'Clothing', price: 80, image: 'uniqlo-black.jpg', rating: 4.2 },
+    { id: 18, name: 'Under Armour Tee', category: 'Clothing', price: 28, image: 'under-armour.jpg', rating: 4.0 },
+    { id: 19, name: 'GAP Jeans', category: 'Clothing', price: 55, image: 'K12401s5.jpg', rating: 4.1 },
+    { id: 20, name: 'Reebok Cap', category: 'Clothing', price: 20, image: 'reebok.webp', rating: 3.7 },
 
+    // Watches
+    { id: 21, name: 'Apple Watch Series 8', category: 'Watches', price: 399, image: 'Apple-Watch-Series-8.jpg', rating: 4.7 },
+    { id: 22, name: 'Casio G-Shock', category: 'Watches', price: 150, image: 'casio_g_shock.webp', rating: 4.4 },
+    { id: 23, name: 'Fossil Gen 6', category: 'Watches', price: 299, image: 'Fossil-Gen-6-series.jpg', rating: 4.2 },
+    { id: 24, name: 'Garmin Instinct', category: 'Watches', price: 330, image: 'o12822182.webp', rating: 4.3 },
+    { id: 25, name: 'Fitbit Charge 5', category: 'Watches', price: 179, image: 'uAgSmtX6zRGmnAdqunEzwH.jpg', rating: 4.1 },
+    { id: 26, name: 'Samsung Galaxy Watch 5', category: 'Watches', price: 320, image: 'Samsung-Galaxy-Watch-5-Watch-5-Pro.jpg', rating: 4.5 },
+    { id: 27, name: 'Noise ColorFit Ultra', category: 'Watches', price: 60, image: '4-2.jpg', rating: 3.9 },
+    { id: 28, name: 'Boat Watch Xtend', category: 'Watches', price: 55, image: 'boAt-Xtend-Review.webp', rating: 3.8 },
+    { id: 29, name: 'Titan Edge', category: 'Watches', price: 220, image: 'titan.jpg', rating: 4.2 },
+    { id: 30, name: 'Timex Weekender', category: 'Watches', price: 90, image: '91foOZVt6PL._UY879_.jpg', rating: 3.9 },
 
+    // Home Appliances
+    { id: 31, name: 'LG Smart Refrigerator', category: 'Home Appliances', price: 1200, image: '1044x1334_new3.avif', rating: 4.4 },
+    { id: 32, name: 'IFB Washing Machine', category: 'Home Appliances', price: 699, image: '61giwByCePL._SL1386_.jpg', rating: 4.1 },
+    { id: 33, name: 'Samsung Microwave Oven', category: 'Home Appliances', price: 250, image: '81f4FWRHHaL.jpg', rating: 4.2 },
+    { id: 34, name: 'Dyson Vacuum Cleaner', category: 'Home Appliances', price: 499, image: 'Category_Page_Range_Hero-Barrels.jpg', rating: 4.6 },
+    { id: 35, name: 'Philips Air Fryer', category: 'Home Appliances', price: 150, image: 'jkp.jpg', rating: 4.0 },
+    { id: 36, name: 'Prestige Mixer Grinder', category: 'Home Appliances', price: 85, image: 'ipo.jpg', rating: 3.9 },
+    { id: 37, name: 'Orient Ceiling Fan', category: 'Home Appliances', price: 60, image: 'rdbuB6Vkl3.webp', rating: 3.8 },
+    { id: 38, name: 'Whirlpool AC 1.5T', category: 'Home Appliances', price: 450, image: 'air.jpg', rating: 4.1 },
+    { id: 39, name: 'Panasonic Water Purifier', category: 'Home Appliances', price: 120, image: 'water.jpg', rating: 4.0 },
+    { id: 40, name: 'Havells Geyser', category: 'Home Appliances', price: 160, image: 'havells-geyser-500x500.webp', rating: 3.9 }
+  ];
+
+  // ===== Init Products / Derive Brands =====
   useEffect(() => {
-    setProducts(sampleProducts);
-  }, []);
+    const withBrands = sampleProducts.map(p => ({
+      ...p,
+      brand: p.brand || p.name.split(' ')[0]
+    }));
+    setProducts(withBrands);
+  }, []); // initial mount only
 
+  // ===== Location (best-effort) =====
   useEffect(() => {
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(async (pos) => {
-        const { latitude, longitude } = pos.coords;
-        try {
-          const res = await fetch(`https://api.opencagedata.com/geocode/v1/json?q=${latitude}+${longitude}&key=db797275d55041a6aca960dd037b3258`);
-          const data = await res.json();
-          const components = data.results[0].components;
-          const city = components.city || components.town || components.village || components.state || '';
-          const postcode = components.postcode || '';
-          setLocation(city);
-          setPincode(postcode);
-        } catch {
+    const fetchLocation = async () => {
+      try {
+        const res = await fetch('https://ipapi.co/json/');
+        const data = await res.json();
+        if (data.city) {
+          setLocation(data.city);
+          if (!pincode && data.postal) setPincode(data.postal);
+        } else {
+          throw new Error("No city found");
+        }
+      } catch (err) {
+        // Fallback to browser geolocation if IP geocoding fails
+        if (navigator.geolocation) {
+          navigator.geolocation.getCurrentPosition(async (pos) => {
+            const { latitude, longitude } = pos.coords;
+            try {
+              const res = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=en`);
+              const data = await res.json();
+              setLocation(data.city || data.locality || 'your area');
+            } catch {
+              setLocation('your area');
+            }
+          }, () => setLocation('your area'));
+        } else {
           setLocation('your area');
         }
-      }, () => setLocation('your area'));
-    }
-  }, []);
+      }
+    };
+    fetchLocation();
+  }, [pincode]);
 
-  const logout = () => {
-    signOut(auth).then(() => setUser(null)).catch(console.error);
+  // ===== Helpers: Save/Load (supports guest via localStorage) =====
+  const saveUserData = async (field, value) => {
+    try {
+      if (user?.uid) {
+        await setDoc(doc(db, 'users', user.uid), { [field]: value }, { merge: true });
+      } else {
+        localStorage.setItem(`guest_${field}`, JSON.stringify(value));
+      }
+    } catch (e) {
+      console.error(`Error saving ${field}:`, e);
+    }
   };
 
+  const loadUserData = async (field) => {
+    try {
+      if (user?.uid) {
+        const snap = await getDoc(doc(db, 'users', user.uid));
+        if (snap.exists()) {
+          return snap.data()[field] || [];
+        }
+      } else {
+        const s = localStorage.getItem(`guest_${field}`);
+        return s ? JSON.parse(s) : [];
+      }
+    } catch (e) {
+      console.error(`Error loading ${field}:`, e);
+    }
+    return [];
+  };
+
+  // ===== Auth =====
   const handleEmailLogin = async () => {
     try {
       const result = await signInWithEmailAndPassword(auth, email, password);
       setUser(result.user);
       setShowLogin(false);
-      await fetchUserData(result.user.uid);
     } catch (err) {
-      alert("Login failed: " + err.message);
+      alert('Login failed: ' + err.message);
     }
   };
 
@@ -123,283 +198,604 @@ const sampleProducts = [
       const result = await signInWithPopup(auth, provider);
       setUser(result.user);
       setShowLogin(false);
-      await fetchUserData(result.user.uid);
     } catch (err) {
-      alert("Google login failed: " + err.message);
+      alert('Google login failed: ' + err.message);
     }
   };
 
-  const fetchUserData = async (uid) => {
-    const userRef = doc(db, 'users', uid);
-    const docSnap = await getDoc(userRef);
-    if (docSnap.exists()) {
-      const data = docSnap.data();
-      if (data.cart) setCart(data.cart);
-      if (data.wishlist) setWishlist(data.wishlist);
-      if (data.name) setName(data.name);
-      if (data.pincode) setPincode(data.pincode);
+  const logout = async () => {
+    try {
+      await signOut(auth);
+      setUser(null);
+      // Keep guest data
+      const guestCart = localStorage.getItem('guest_cart');
+      const guestWishlist = localStorage.getItem('guest_wishlist');
+      setCart(guestCart ? JSON.parse(guestCart) : []);
+      setWishlist(guestWishlist ? JSON.parse(guestWishlist) : []);
+    } catch (e) {
+      console.error('Logout error:', e);
     }
   };
 
-  const saveUserData = async (uid, data) => {
-    const userRef = doc(db, 'users', uid);
-    await setDoc(userRef, data, { merge: true });
+  // When user changes, hydrate cart/wishlist and prefs and orders
+  useEffect(() => {
+    (async () => {
+      const loadedCart = await loadUserData('cart');
+      const loadedWishlist = await loadUserData('wishlist');
+      setCart(loadedCart);
+      setWishlist(loadedWishlist);
+      await loadPrefs(user?.uid);
+      await loadOrderHistory();
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user]);
+
+  // ===== Orders =====
+  const loadOrderHistory = async () => {
+    if (!user?.uid) {
+      setOrderHistory([]);
+      return;
+    }
+    try {
+      const ordersSnapshot = await getDocs(collection(db, 'users', user.uid, 'orders'));
+      const history = ordersSnapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+      setOrderHistory(history);
+    } catch (err) {
+      console.error('Error loading order history:', err);
+    }
   };
 
-  const placeOrder = () => {
-    if (!user || cart.length === 0) return alert("Please login and add items to cart.");
-    if (!name.trim()) return alert("Please enter your name.");
-    if (!pincode.trim()) return alert("Please enter your pin code.");
-    if (!address.trim()) return alert("Please enter your delivery address.");
+  const placeOrder = async () => {
+    if (!user?.uid || cart.length === 0) return alert('Please login and add items to cart.');
+    if (!name.trim()) return alert('Please enter your name.');
+    if (!pincode.trim()) return alert('Please enter your pin code.');
+    if (!address.trim()) return alert('Please enter your delivery address.');
 
-    alert(`✅ Order placed successfully!\n\nName: ${name}\nPin Code: ${pincode}\nAddress: ${address}\nPayment Mode: ${paymentMode}`);
-    setCart([]);
-    saveUserData(user.uid, { cart: [], name, pincode });
+    const total = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+
+    const order = {
+      items: cart,
+      name,
+      pincode,
+      address,
+      paymentMode,
+      total,
+      status: 'Processing',
+      timestamp: Timestamp.now()
+    };
+
+    try {
+      await addDoc(collection(db, 'users', user.uid, 'orders'), order);
+      setCart([]);
+      await saveUserData('cart', []);
+      alert('✅ Order placed successfully!');
+      await loadOrderHistory();
+    } catch (error) {
+      console.error('❌ Order placement failed:', error);
+      alert('Order failed. Try again.');
+    }
   };
 
+  // ===== Clarifai Image Scan -> updates search term =====
   const scanProductImage = async (file) => {
     const reader = new FileReader();
     reader.onloadend = async () => {
       const base64 = reader.result.split(',')[1];
+      setScannedImage(reader.result);
       try {
-        const response = await fetch('https://api.clarifai.com/v2/models/general-image-recognition/outputs', {
-          method: 'POST',
-          headers: {
-            'Authorization': 'Key 53c0ff029e4841578fa5ce3e5f03f08e',
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ inputs: [{ data: { image: { base64 } } }] }),
-        });
+        const response = await fetch(
+          'https://api.clarifai.com/v2/models/aaa03c23b3724a16a56b629203edc62c/outputs',
+          {
+            method: 'POST',
+            headers: {
+              Authorization: `Key ${"69060d7da28e4391986f1e97df36cf03"}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              inputs: [{ data: { image: { base64 } } }],
+            }),
+          }
+        );
         const result = await response.json();
-        const concept = result.outputs?.[0]?.data?.concepts?.[0]?.name;
-        if (concept) {
-          setSearch(concept);
-          alert(`🧠 Detected: ${concept}`);
+        const concepts = result?.outputs?.[0]?.data?.concepts || [];
+        if (concepts.length > 0) {
+          const top = concepts[0].name;
+          setSearch(top);
+          alert(`🧠 Clarifai detected: ${top}`);
         } else {
-          alert('No product detected.');
+          alert('No recognizable product found.');
         }
       } catch (error) {
-        console.error('Scan Error:', error);
+        console.error('Image scan error:', error);
         alert('Image scan failed.');
       }
     };
     reader.readAsDataURL(file);
   };
 
-  const addToCart = (product) => {
-    if (!user) return alert("Please login to add items to your cart.");
-    const existing = cart.find(item => item.id === product.id);
-    let updatedCart;
-    if (existing) {
-      updatedCart = cart.map(item => item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item);
-    } else {
-      updatedCart = [...cart, { ...product, quantity: 1 }];
+  // ===== AI Personalization =====
+  const localKey = user?.uid ? `prefs-${user.uid}` : 'prefs-guest';
+
+  const loadPrefs = async (uid) => {
+    try {
+      if (uid) {
+        const ref = doc(db, 'users', uid);
+        const snap = await getDoc(ref);
+        const data = snap.exists() ? snap.data() : {};
+        const loaded =
+          data.prefs ||
+          JSON.parse(localStorage.getItem(localKey)) ||
+          { categoryCount: {}, brandCount: {} };
+        setPrefs(loaded);
+      } else {
+        const loaded =
+          JSON.parse(localStorage.getItem(localKey)) ||
+          { categoryCount: {}, brandCount: {} };
+        setPrefs(loaded);
+      }
+    } catch (e) {
+      console.error('Load prefs error', e);
+      setPrefs({ categoryCount: {}, brandCount: {} });
     }
-    setCart(updatedCart);
-    saveUserData(user.uid, { cart: updatedCart });
+  };
+
+  const persistPrefs = async (next) => {
+    setPrefs(next);
+    localStorage.setItem(localKey, JSON.stringify(next));
+    if (user?.uid) {
+      try {
+        await setDoc(doc(db, 'users', user.uid), { prefs: next }, { merge: true });
+      } catch (e) {
+        console.error('Save prefs error', e);
+      }
+    }
+  };
+
+  const trackPreference = (product, action = 'view') => {
+    const weight = action === 'cart' ? 3 : action === 'wishlist' ? 2 : 1;
+    const curr = prefs || { categoryCount: {}, brandCount: {} };
+    const next = {
+      categoryCount: {
+        ...curr.categoryCount,
+        [product.category]: (curr.categoryCount?.[product.category] || 0) + weight,
+      },
+      brandCount: {
+        ...curr.brandCount,
+        [product.brand]: (curr.brandCount?.[product.brand] || 0) + weight,
+      },
+    };
+    persistPrefs(next);
+  };
+
+  // Initial guest prefs load
+  useEffect(() => {
+    loadPrefs(user?.uid);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // ===== Cart/Wishlist actions (safe for guests & users) =====
+  const addToCart = (product) => {
+    const existing = cart.find((i) => i.id === product.id);
+    let updated;
+    if (existing) {
+      updated = cart.map((i) => (i.id === product.id ? { ...i, quantity: i.quantity + 1 } : i));
+    } else {
+      updated = [...cart, { ...product, quantity: 1 }];
+    }
+    setCart(updated);
+    saveUserData('cart', updated);
+    trackPreference(product, 'cart');
   };
 
   const toggleWishlist = (product) => {
-    if (!user) return alert("Please login to use wishlist.");
     let updated;
-    if (wishlist.find(item => item.id === product.id)) {
-      updated = wishlist.filter(item => item.id !== product.id);
+    if (wishlist.find((w) => w.id === product.id)) {
+      updated = wishlist.filter((w) => w.id !== product.id);
     } else {
       updated = [...wishlist, product];
+      trackPreference(product, 'wishlist');
     }
     setWishlist(updated);
-    saveUserData(user.uid, { wishlist: updated });
+    saveUserData('wishlist', updated);
   };
 
-  const filteredProducts = products.filter(p =>
-    (category === 'All' || p.category === category) &&
-    p.name.toLowerCase().includes(search.toLowerCase())
-  );
+  // ===== Derived: Brands / Price range =====
+  const allBrands = useMemo(() => {
+    const setB = new Set((products || []).map((p) => p.brand));
+    return Array.from(setB).sort();
+  }, [products]);
+
+  const priceRange = useMemo(() => {
+    if (!products.length) return { min: 0, max: 0 };
+    let min = Infinity, max = -Infinity;
+    products.forEach((p) => {
+      if (p.price < min) min = p.price;
+      if (p.price > max) max = p.price;
+    });
+    return { min, max };
+  }, [products]);
+
+  useEffect(() => {
+    setMinPrice(priceRange.min || 0);
+    setMaxPrice(priceRange.max || 2000);
+  }, [priceRange.min, priceRange.max]);
+
+  // ===== Filtering + Sorting =====
+  const baseFiltered = useMemo(() => {
+    return (products || [])
+      .filter((p) => (category === 'All' || p.category === category))
+      .filter((p) => p.name.toLowerCase().includes(search.toLowerCase()))
+      .filter((p) => p.price >= (Number(minPrice) || 0) && p.price <= (Number(maxPrice) || Infinity))
+      .filter((p) => selectedBrands.length === 0 || selectedBrands.includes(p.brand))
+      .filter((p) => (p.rating || 0) >= Number(minRating || 0));
+  }, [products, category, search, minPrice, maxPrice, selectedBrands, minRating]);
+
+  const sortedProducts = useMemo(() => {
+    const arr = [...baseFiltered];
+    if (sortBy === 'lowToHigh') arr.sort((a, b) => a.price - b.price);
+    else if (sortBy === 'highToLow') arr.sort((a, b) => b.price - a.price);
+    else if (sortBy === 'newest') arr.sort((a, b) => b.id - a.id);
+    else if (sortBy === 'popular') arr.sort((a, b) => (b.rating || 0) - (a.rating || 0));
+    return arr;
+  }, [baseFiltered, sortBy]);
+
+  // ===== AI Recommendations =====
+  const scoredProducts = useMemo(() => {
+    const cc = prefs?.categoryCount || {};
+    const bc = prefs?.brandCount || {};
+    return (sortedProducts || []).map((p) => ({
+      product: p,
+      score: (cc[p.category] || 0) * 2 + (bc[p.brand] || 0) + (p.rating || 0) * 0.2,
+    }));
+  }, [sortedProducts, prefs]);
+
+  const recommended = useMemo(() => {
+    const recs = [...scoredProducts]
+      .sort((a, b) => b.score - a.score)
+      .filter((x) => x.score > 0)
+      .slice(0, 5)
+      .map((x) => x.product);
+    return recs;
+  }, [scoredProducts]);
+
+  const remainingAfterRecs = useMemo(() => {
+    const recIds = new Set(recommended.map((r) => r.id));
+    return sortedProducts.filter((p) => !recIds.has(p.id));
+  }, [sortedProducts, recommended]);
+  // Apply theme class to body
+  useEffect(() => {
+    document.body.setAttribute('data-theme', darkMode ? 'dark' : 'light');
+  }, [darkMode]);
 
   return (
-    <div style={{ padding: '20px', fontFamily: 'Arial', backgroundColor: darkMode ? '#222' : 'white', color: darkMode ? 'white' : 'black', minHeight: '100vh' }}>
-      <h1 style={{ textAlign: 'center' }}>🛒 FastCart</h1>
+    <div className="app-container">
+      {/* Navbar */}
+      <nav className="navbar">
+        <div className="brand">
+          <Package className="brand-icon" size={28} /> FastCart
+        </div>
 
-      {/* Login */}
-      <div style={{ textAlign: 'center', marginTop: '10px' }}>
-        {user ? (
-          <div>
-            <img src={user.photoURL || ''} alt={user.displayName || user.email} style={{ width: 40, borderRadius: '50%' }} />
-            <p>👋 Welcome, <strong>{name || user.displayName || user.email}</strong></p>
-            <button onClick={logout}>Logout</button>
-          </div>
-        ) : (
-          <button onClick={() => setShowLogin(true)}>Login</button>
+        {/* Search & Upload */}
+        <div className="search-container">
+          <Search size={18} color="var(--text-secondary)" style={{marginRight: '8px'}} />
+          <input
+            type="text"
+            className="search-input"
+            placeholder="Search products..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          <input
+            type="file"
+            id="image-upload"
+            accept="image/*"
+            style={{ display: 'none' }}
+            onChange={(e) => {
+              e.preventDefault();
+              if (e.target.files?.[0]) scanProductImage(e.target.files[0]);
+            }}
+          />
+          <label htmlFor="image-upload" style={{ cursor: 'pointer', display: 'flex', alignItems: 'center' }}>
+            <Camera size={20} color="var(--text-secondary)" className="icon-btn" style={{padding:0}}/>
+          </label>
+        </div>
+
+        <div className="nav-actions">
+          {user ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>Hi, {name || user.displayName?.split(' ')[0] || 'User'}</span>
+              <button className="icon-btn" onClick={() => setShowOrders(true)} title="Orders"><Package size={22} /></button>
+            </div>
+          ) : (
+            <button className="btn-primary" onClick={() => setShowLogin(true)}><User size={18}/> Login</button>
+          )}
+          <button className="icon-btn" onClick={() => setDarkMode(!darkMode)}>
+            {darkMode ? <Sun size={22} /> : <Moon size={22} />}
+          </button>
+        </div>
+      </nav>
+
+      {/* Banner */}
+      <div style={{ background: 'var(--accent-color)', color: 'white', padding: '8px', textAlign: 'center', fontSize: '0.9rem', fontWeight: 500 }}>
+        🎁 Special offers in <MapPin size={14} style={{ display:'inline', verticalAlign:'middle' }}/> <strong>{location}</strong>! 
+      </div>
+
+      <div className="main-content">
+        {/* Sidebar */}
+        <AnimatePresence>
+          {sidebarOpen && (
+            <motion.aside 
+              className="sidebar"
+              initial={{ width: 0, opacity: 0 }}
+              animate={{ width: 260, opacity: 1 }}
+              exit={{ width: 0, opacity: 0 }}
+              transition={{ duration: 0.3 }}
+            >
+              <h3>Filters</h3>
+              <div className="sidebar-section">
+                <div style={{fontWeight: 600, marginBottom: '8px'}}>Category</div>
+                {['All', 'Electronics', 'Clothing', 'Watches', 'Home Appliances'].map((cat) => (
+                  <label key={cat} className="custom-radio">
+                    <input type="radio" value={cat} checked={category === cat} onChange={() => setCategory(cat)} />
+                    {cat}
+                  </label>
+                ))}
+              </div>
+
+              <div className="sidebar-section">
+                <div style={{fontWeight: 600, marginBottom: '8px'}}>Price Range</div>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <input type="number" className="custom-input" placeholder="Min" value={minPrice} onChange={(e) => setMinPrice(e.target.value)} />
+                  <input type="number" className="custom-input" placeholder="Max" value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} />
+                </div>
+              </div>
+
+              <div className="sidebar-section">
+                <div style={{fontWeight: 600, marginBottom: '8px'}}>Rating</div>
+                <div>
+                  {[0, 3, 4, 4.5].map((r) => (
+                    <span key={r} className={`chip ${Number(minRating) === r ? 'active' : ''}`} onClick={() => setMinRating(r)}>
+                      {r === 0 ? 'All' : `${r}★ & up`}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div className="sidebar-section">
+                <div style={{fontWeight: 600, marginBottom: '8px'}}>Sort By</div>
+                <select className="custom-input" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+                  <option value="default">Relevance</option>
+                  <option value="lowToHigh">Price: Low to High</option>
+                  <option value="highToLow">Price: High to Low</option>
+                  <option value="newest">Newest</option>
+                  <option value="popular">Most Popular</option>
+                </select>
+              </div>
+
+              <button className="btn-secondary" style={{width: '100%', justifyContent: 'center'}} onClick={() => {
+                setCategory('All'); setMinPrice(priceRange.min); setMaxPrice(priceRange.max); setSelectedBrands([]); setMinRating(0); setSortBy('default'); setSearch('');
+              }}>Clear Filters</button>
+
+            </motion.aside>
+          )}
+        </AnimatePresence>
+
+        {/* Product Area */}
+        <main className="product-area">
+          {/* Recommended section */}
+          {recommended.length > 0 && (
+            <div style={{ marginBottom: '40px' }}>
+              <h2 className="section-title"><Star size={24} color="#f59e0b" fill="#f59e0b"/> Recommended for You</h2>
+              <div className="grid">
+                {recommended.map((p) => (
+                  <div key={p.id} className="product-card">
+                    <div className="product-image-wrapper">
+                      <img src={p.image} alt={p.name} className="product-image" onClick={() => trackPreference(p, 'view')} />
+                      <button 
+                        className={`product-wishlist-btn ${wishlist.find(w => w.id === p.id) ? 'active' : ''}`}
+                        onClick={(e) => { e.stopPropagation(); toggleWishlist(p); }}
+                      >
+                        <Heart size={20} fill={wishlist.find(w => w.id === p.id) ? "currentColor" : "none"} />
+                      </button>
+                    </div>
+                    <div className="product-details">
+                      <div className="product-brand">{p.brand} &bull; {p.category}</div>
+                      <h3 className="product-name">{p.name}</h3>
+                      <div className="product-rating">
+                        <Star size={14} fill="currentColor" /> {p.rating?.toFixed(1) || '—'}
+                      </div>
+                      <div className="product-footer">
+                        <div className="product-price">₹{p.price}</div>
+                        <button className="btn-add" onClick={(e) => { e.stopPropagation(); addToCart(p); }}>
+                          <ShoppingCart size={16} /> Add
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* All Products */}
+          <h2 className="section-title"><Package size={24} color="var(--accent-color)"/> All Products</h2>
+          {remainingAfterRecs.length === 0 ? (
+            <p style={{ color: 'var(--text-secondary)' }}>No products found matching your criteria.</p>
+          ) : (
+            <div className="grid">
+              {remainingAfterRecs.map((p) => (
+                <div key={p.id} className="product-card">
+                  <div className="product-image-wrapper">
+                    <img src={p.image} alt={p.name} className="product-image" onClick={() => trackPreference(p, 'view')} />
+                    <button 
+                      className={`product-wishlist-btn ${wishlist.find(w => w.id === p.id) ? 'active' : ''}`}
+                      onClick={(e) => { e.stopPropagation(); toggleWishlist(p); }}
+                    >
+                      <Heart size={20} fill={wishlist.find(w => w.id === p.id) ? "currentColor" : "none"} />
+                    </button>
+                  </div>
+                  <div className="product-details">
+                    <div className="product-brand">{p.brand} &bull; {p.category}</div>
+                    <h3 className="product-name">{p.name}</h3>
+                    <div className="product-rating">
+                      <Star size={14} fill="currentColor" /> {p.rating?.toFixed(1) || '—'}
+                    </div>
+                    <div className="product-footer">
+                      <div className="product-price">₹{p.price}</div>
+                      <button className="btn-add" onClick={(e) => { e.stopPropagation(); addToCart(p); }}>
+                        <ShoppingCart size={16} /> Add
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </main>
+      </div>
+
+      {/* Floating Buttons */}
+      <button className="floating-action-btn" style={{ bottom: '80px' }} onClick={() => setSidebarOpen(!sidebarOpen)}>
+        <Menu size={20} /> {sidebarOpen ? 'Hide' : 'Filters'}
+      </button>
+
+      <button className="floating-action-btn" style={{ right: '160px' }} onClick={() => setShowOrders(true)}>
+        <Package size={20} /> Orders
+      </button>
+
+      <button className="floating-action-btn" onClick={() => setShowSettings(!showSettings)}>
+         <span className="relative-icon">
+            <ShoppingCart size={20} />
+            {cart.length > 0 && <span className="badge">{cart.reduce((sum, item) => sum + item.quantity, 0)}</span>}
+         </span>
+         Cart
+      </button>
+
+      {/* Cart Drawer */}
+      <AnimatePresence>
+        {showSettings && (
+          <>
+            <motion.div className="overlay-backdrop" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} onClick={() => setShowSettings(false)}></motion.div>
+            <motion.div 
+              className="drawer"
+              initial={{ x: '100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '100%' }}
+              transition={{ type: 'spring', damping: 25 }}
+            >
+              <div className="drawer-header">
+                <h3 className="drawer-title"><ShoppingCart size={24}/> Your Cart</h3>
+                <button className="icon-btn" onClick={() => setShowSettings(false)}><X size={24}/></button>
+              </div>
+
+              {cart.length === 0 ? (
+                <p style={{color:'var(--text-secondary)'}}>Your cart is currently empty.</p>
+              ) : (
+                <>
+                  <div style={{ flex: 1, overflowY: 'auto' }}>
+                    {cart.map((item) => (
+                      <div key={item.id} className="cart-item">
+                        <img src={item.image} alt={item.name} className="cart-item-img" />
+                        <div className="cart-item-info">
+                          <h4 className="cart-item-title">{item.name}</h4>
+                          <div className="cart-item-price">₹{item.price}</div>
+                          <div className="quantity-controls">
+                            <button className="qty-btn" onClick={() => {
+                              const updated = cart.map((c) => (c.id === item.id ? { ...c, quantity: Math.max(0, c.quantity - 1) } : c)).filter(c => c.quantity > 0);
+                              setCart(updated); saveUserData('cart', updated);
+                            }}>-</button>
+                            <span>{item.quantity}</span>
+                            <button className="qty-btn" onClick={() => {
+                               const updated = cart.map((c) => (c.id === item.id ? { ...c, quantity: c.quantity + 1 } : c));
+                               setCart(updated); saveUserData('cart', updated);
+                            }}>+</button>
+                            <button className="remove-btn" onClick={() => {
+                               const updated = cart.filter(c => c.id !== item.id);
+                               setCart(updated); saveUserData('cart', updated);
+                            }}>Remove</button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="cart-total">
+                    <span>Total</span>
+                    <span>₹{cart.reduce((sum, item) => sum + item.price * item.quantity, 0)}</span>
+                  </div>
+
+                  <div className="checkout-form">
+                    <input className="custom-input" placeholder="Your Name" value={name} onChange={(e) => setName(e.target.value)} />
+                    <input className="custom-input" placeholder="Delivery Address" value={address} onChange={(e) => setAddress(e.target.value)} />
+                    <input className="custom-input" placeholder="Pin Code" value={pincode} onChange={(e) => setPincode(e.target.value)} />
+                    <select className="custom-input" value={paymentMode} onChange={(e) => setPaymentMode(e.target.value)}>
+                      <option value="UPI">UPI</option>
+                      <option value="Card">Card</option>
+                      <option value="Cash on Delivery">Cash on Delivery</option>
+                    </select>
+                    <button className="btn-primary" style={{width: '100%', justifyContent: 'center', marginTop: '8px'}} onClick={placeOrder}>Place Order</button>
+                  </div>
+                </>
+              )}
+            </motion.div>
+          </>
         )}
-        <LoginModal
-          show={showLogin}
-          onClose={() => setShowLogin(false)}
-          onLoginSuccess={setUser}
-          onGoogleLogin={handleGoogleLogin}
-          onEmailLogin={handleEmailLogin}
-          email={email}
-          setEmail={setEmail}
-          password={password}
-          setPassword={setPassword}
-          name={name}
-          setName={setName}
-        />
-      </div>
+      </AnimatePresence>
 
-      {/* Location Offer */}
-      <h4 style={{ textAlign: 'center', color: '#555' }}>🎁 Special offers for <strong>{location}</strong>!</h4>
+      {/* Orders Modal */}
+      <AnimatePresence>
+        {showOrders && (
+          <>
+            <motion.div className="overlay-backdrop" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} onClick={() => setShowOrders(false)}></motion.div>
+            <motion.div 
+              className="modal-content" style={{ position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', zIndex: 101, width: '90%', maxWidth: '500px' }}
+              initial={{ opacity: 0, scale: 0.95, y: '-50%', x: '-50%' }}
+              animate={{ opacity: 1, scale: 1, y: '-50%', x: '-50%' }}
+              exit={{ opacity: 0, scale: 0.95, y: '-50%', x: '-50%' }}
+            >
+              <div className="modal-header">
+                <h3 className="modal-title" style={{display:'flex', alignItems:'center', gap:'8px'}}><Package /> Your Orders</h3>
+                <button className="icon-btn" onClick={() => setShowOrders(false)}><X size={24}/></button>
+              </div>
 
-      {/* Search + Upload */}
-      <div style={{ textAlign: 'center', marginBottom: '20px' }}>
-        <input type="text" placeholder="Search products..." value={search} onChange={(e) => setSearch(e.target.value)} style={{ padding: '10px', width: '300px', borderRadius: '6px', border: '1px solid #ccc' }} />
-        <label htmlFor="image-upload" style={{ marginLeft: '10px', padding: '10px 14px', backgroundColor: '#eee', borderRadius: '6px', cursor: 'pointer', border: '1px solid #ccc' }}>📷 Upload</label>
-        <input type="file" id="image-upload" accept="image/*" style={{ display: 'none' }} onChange={(e) => e.target.files[0] && scanProductImage(e.target.files[0])} />
-        <p style={{ fontSize: '0.85rem', color: '#666', marginTop: '6px' }}>Search with image or keywords</p>
-      </div>
+              {!user ? (
+                 <p style={{color:'var(--text-secondary)'}}>Please login to view orders.</p>
+              ) : Array.isArray(orderHistory) && orderHistory.length === 0 ? (
+                <p style={{color:'var(--text-secondary)'}}>No past orders found.</p>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                  {orderHistory.map((order) => (
+                    <div key={order.id} style={{ border: '1px solid var(--border-color)', borderRadius: '12px', padding: '16px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+                         <strong style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>ID: {order.id?.slice(0, 8)}...</strong>
+                         <span style={{ fontSize: '0.85rem', color: 'var(--accent-color)', fontWeight: 600 }}>{order.status}</span>
+                      </div>
+                      <div style={{ fontSize: '0.9rem', marginBottom: '8px' }}>
+                        {order.timestamp?.toDate?.().toLocaleDateString()} &bull; ₹{order.total}
+                      </div>
+                      <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                        {order.address}, {order.pincode}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
 
-      {/* Categories */}
-      <div style={{ textAlign: 'center', marginBottom: '20px' }}>
-        {['All', 'Electronics', 'Clothing', 'Watches', 'Home Appliances'].map(cat => (
-          <button key={cat} onClick={() => setCategory(cat)} style={{ margin: '0 6px', padding: '6px 12px', border: 'none', borderRadius: '4px', backgroundColor: category === cat ? '#007bff' : '#ddd', color: category === cat ? 'white' : 'black', cursor: 'pointer' }}>{cat}</button>
-        ))}
-      </div>
+      <LoginModal
+        show={showLogin}
+        onClose={() => setShowLogin(false)}
+        onLoginSuccess={setUser}
+        onGoogleLogin={handleGoogleLogin}
+        onEmailLogin={handleEmailLogin}
+        email={email} setEmail={setEmail}
+        password={password} setPassword={setPassword}
+        name={name} setName={setName}
+      />
 
-      {/* Product & Cart Section */}
-      <div style={{ position: 'relative' }}>
-  {/* 🛒 Cart and 💖 Wishlist in fixed top-right corner */}
-<div style={{
-  position: 'fixed',
-  top: 20,
-  right: 20,
-  width: '320px',
-  backgroundColor: darkMode ? '#333' : '#f9f9f9',
-  padding: '15px',
-  borderRadius: '10px',
-  boxShadow: '0 4px 12px rgba(0,0,0,0.2)',
-  zIndex: 999,
-  maxHeight: '90vh',
-  overflowY: 'auto'
-}}>
-  <h2>🛒 Cart</h2>
-  {cart.length === 0 ? <p>Your cart is empty.</p> : (
-    <>
-      {cart.map(item => (
-        <div key={item.id} style={{ marginBottom: '10px' }}>
-          <strong>{item.name}</strong><br />
-          ₹{item.price} × {item.quantity} = ₹{item.price * item.quantity}<br />
-          <button onClick={() => addToCart(item)}>+</button>
-          <button onClick={() => setCart(cart.map(c => c.id === item.id ? { ...c, quantity: c.quantity - 1 } : c).filter(c => c.quantity > 0))}>-</button>
-          <button onClick={() => setCart(cart.filter(c => c.id !== item.id))}>Remove</button>
-        </div>
-      ))}
-      <h3>Total: ₹{cart.reduce((sum, item) => sum + item.price * item.quantity, 0)}</h3>
-      <input placeholder="Your Name" value={name} onChange={(e) => setName(e.target.value)} style={{ width: '100%', marginBottom: '8px' }} />
-      <input placeholder="Pin Code" value={pincode} onChange={(e) => setPincode(e.target.value)} style={{ width: '100%', marginBottom: '8px' }} />
-      <input placeholder="Delivery Address" value={address} onChange={(e) => setAddress(e.target.value)} style={{ width: '100%', marginBottom: '8px' }} />
-      <select value={paymentMode} onChange={(e) => setPaymentMode(e.target.value)} style={{ width: '100%', marginBottom: '8px' }}>
-        <option value="UPI">UPI</option>
-        <option value="Card">Card</option>
-        <option value="Cash on Delivery">Cash on Delivery</option>
-      </select>
-      <button onClick={placeOrder}>Place Order</button>
-    </>
-  )}
-
-  <hr style={{ margin: '15px 0' }} />
-  <h2>💖 Wishlist</h2>
-  {wishlist.length === 0 ? <p>Your wishlist is empty.</p> : wishlist.map(item => (
-    <div key={item.id} style={{ marginBottom: '10px' }}>
-      {item.name} — ₹{item.price}<br />
-      <button onClick={() => toggleWishlist(item)}>Remove</button>
-    </div>
-  ))}
-</div>
-
-
-  {/* 🛍️ Products */}
-  <div style={{ marginTop: '20px' }}>
-    <h2>🛍️ Products</h2>
-    {filteredProducts.length === 0 ? (
-      <p>No products found.</p>
-    ) : (
-      <div style={{ 
-        display: 'grid', 
-        gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', 
-        gap: '20px' 
-      }}>
-        {filteredProducts.map(p => (
-          <div key={p.id} style={{ 
-            border: '1px solid #ddd', 
-            padding: '10px', 
-            borderRadius: '6px', 
-            backgroundColor: darkMode ? '#333' : '#fafafa' 
-          }}>
-            <img src={p.image} alt={p.name} style={{ width: '100%', borderRadius: '4px' }} />
-            <h3>{p.name}</h3>
-            <p>₹{p.price}</p>
-            <button onClick={() => addToCart(p)}>Add to Cart</button>
-            <button onClick={() => toggleWishlist(p)}>
-              {wishlist.find(w => w.id === p.id) ? '❤️ Remove from Wishlist' : '♡ Add to Wishlist'}
-            </button>
-          </div>
-        ))}
-      </div>
-    )}
-  </div>
-</div>
-
-
-      {/* ⚙️ Settings Button */}
-      <div style={{ position: 'fixed', bottom: 20, right: 20, zIndex: 999 }}>
-        <button onClick={() => setShowSettings(!showSettings)} style={{ padding: '10px 16px', borderRadius: '20px', backgroundColor: '#333', color: 'white', border: 'none' }}>
-          ⚙️ Settings
-        </button>
-      </div>
-
-      {/* Settings Panel */}
-      {showSettings && (
-        <div style={{ position: 'fixed', bottom: 70, right: 20, width: '250px', backgroundColor: '#f0f0f0', padding: '15px', borderRadius: '10px', boxShadow: '0 4px 12px rgba(0,0,0,0.2)', zIndex: 1000 }}>
-          <h4>⚙️ Settings</h4>
-          <button onClick={() => setDarkMode(!darkMode)} style={{ width: '100%', marginBottom: '10px' }}>
-            {darkMode ? '☀️ Light Mode' : '🌙 Dark Mode'}
-          </button>
-          <button onClick={() => setShowOrders(true)} style={{ width: '100%', marginBottom: '10px' }}>
-            📦 Order History
-          </button>
-          <button onClick={() => setShowReplacementForm(true)} style={{ width: '100%', marginBottom: '10px' }}>
-            🔁 Replacement
-          </button>
-          <button onClick={() => alert("Contact us at support@fastcart.com")} style={{ width: '100%', marginBottom: '10px' }}>
-            📞 Support
-          </button>
-          {user && <button onClick={logout} style={{ width: '100%' }}>🚪 Logout</button>}
-        </div>
-      )}
-
-      {/* Order Modal */}
-      {showOrders && (
-        <div style={{ position: 'fixed', top: '30%', left: '50%', transform: 'translate(-50%, -30%)', backgroundColor: 'white', padding: '20px', borderRadius: '10px', zIndex: 1001, boxShadow: '0 4px 12px rgba(0,0,0,0.3)' }}>
-          <h3>📦 Your Orders</h3>
-          <p>(This is a mock list. Integrate Firestore later.)</p>
-          <ul>
-            <li>Order #12345 – Delivered</li>
-            <li>Order #12346 – In Transit</li>
-          </ul>
-          <button onClick={() => setShowOrders(false)}>Close</button>
-        </div>
-      )}
-
-      {/* Replacement Form */}
-      {showReplacementForm && (
-        <div style={{ position: 'fixed', top: '30%', left: '50%', transform: 'translate(-50%, -30%)', backgroundColor: 'white', padding: '20px', borderRadius: '10px', zIndex: 1001, boxShadow: '0 4px 12px rgba(0,0,0,0.3)' }}>
-          <h3>🔁 Replacement Request</h3>
-          <p>Enter your order ID and reason:</p>
-          <input placeholder="Order ID" style={{ width: '100%', marginBottom: '10px', padding: '6px' }} />
-          <input placeholder="Reason" style={{ width: '100%', marginBottom: '10px', padding: '6px' }} />
-          <button onClick={() => { alert('Replacement request submitted.'); setShowReplacementForm(false); }}>Submit</button>
-          <button onClick={() => setShowReplacementForm(false)} style={{ marginLeft: '10px' }}>Cancel</button>
-        </div>
-      )}
     </div>
   );
 }

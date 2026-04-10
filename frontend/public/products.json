@@ -1,0 +1,42 @@
+[
+  {
+    "id": 1,
+    "name": "Smart Watch",
+    "price": 9999,
+    "mrp": 12999,
+    "image": "/fitbit-versa-3.png",
+    "rating": 4.3,
+    "reviews": 120,
+    "category": "Electronics"
+  },
+  {
+    "id": 2,
+    "name": "Running Shoes",
+    "price": 2499,
+    "mrp": 4999,
+    "image": "/Nike-Running-Shoes.webp",
+    "rating": 4.5,
+    "reviews": 540,
+    "category": "Fashion"
+  },
+  {
+    "id": 3,
+    "name": "Hoodie",
+    "price": 799,
+    "mrp": 1999,
+    "image": "/Fit-Hoodie.avif",
+    "rating": 4.2,
+    "reviews": 90,
+    "category": "Fashion"
+  },
+  {
+    "id": 4,
+    "name": "Fossil Watch",
+    "price": 8999,
+    "mrp": 12999,
+    "image": "/Fossil-Gen-6-series.jpg",
+    "rating": 4.0,
+    "reviews": 210,
+    "category": "Electronics"
+  }
+]

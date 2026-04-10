@@ -1,19 +1,19 @@
 // src/LoginModal.js
-import React, { useState } from 'react';
+import React, { useState } from "react";
 import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
-  signInWithPopup
-} from 'firebase/auth';
-import { auth, provider } from './firebase';
+  signInWithPopup,
+} from "firebase/auth";
+import { auth, provider } from "./firebase";
+import { motion, AnimatePresence } from 'framer-motion';
+import { X, Mail, Lock } from 'lucide-react';
 
 const LoginModal = ({ show, onClose, onLoginSuccess }) => {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [isRegistering, setIsRegistering] = useState(false);
-  const [error, setError] = useState('');
-
-  if (!show) return null;
+  const [error, setError] = useState("");
 
   const handleEmailLogin = async () => {
     if (!email || !password) {
@@ -48,74 +48,90 @@ const LoginModal = ({ show, onClose, onLoginSuccess }) => {
   };
 
   return (
-    <div style={{
-      position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-      background: 'rgba(0,0,0,0.5)', display: 'flex',
-      alignItems: 'center', justifyContent: 'center', zIndex: 1000
-    }}>
-      <div style={{
-        background: 'white', padding: 30, borderRadius: 8, width: 320,
-        boxShadow: '0 4px 10px rgba(0,0,0,0.2)'
-      }}>
-        <h2 style={{ textAlign: 'center', marginBottom: 20 }}>
-          {isRegistering ? 'Register' : 'Login'}
-        </h2>
-
-        {error && (
-          <p style={{ color: 'red', fontSize: '14px', marginBottom: 10 }}>{error}</p>
-        )}
-
-        <input
-          type="email"
-          placeholder="Email"
-          value={email}
-          onChange={e => setEmail(e.target.value)}
-          style={{ width: '100%', marginBottom: 12, padding: 10, borderRadius: 4, border: '1px solid #ccc' }}
-        />
-
-        <input
-          type="password"
-          placeholder="Password"
-          value={password}
-          onChange={e => setPassword(e.target.value)}
-          style={{ width: '100%', marginBottom: 16, padding: 10, borderRadius: 4, border: '1px solid #ccc' }}
-        />
-
-        <button
-          onClick={handleEmailLogin}
-          style={{ width: '100%', marginBottom: 10, padding: 10, background: '#007bff', color: 'white', border: 'none', borderRadius: 4 }}
-        >
-          {isRegistering ? 'Register' : 'Login'}
-        </button>
-
-        <button
-          onClick={handleGoogleLogin}
-          style={{ width: '100%', marginBottom: 16, padding: 10, background: '#db4437', color: 'white', border: 'none', borderRadius: 4 }}
-        >
-          Sign in with Google
-        </button>
-
-        <p style={{ fontSize: '14px', textAlign: 'center' }}>
-          {isRegistering ? 'Already have an account?' : 'New user?'}{' '}
-          <span
-            onClick={() => {
-              setIsRegistering(!isRegistering);
-              setError('');
-            }}
-            style={{ color: '#007bff', cursor: 'pointer' }}
+    <AnimatePresence>
+      {show && (
+        <>
+          <motion.div 
+            className="overlay-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={onClose}
+          ></motion.div>
+          <motion.div 
+            className="modal-content"
+            style={{ position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', zIndex: 101, width: '90%', maxWidth: '400px' }}
+            initial={{ opacity: 0, scale: 0.95, y: '-50%', x: '-50%' }}
+            animate={{ opacity: 1, scale: 1, y: '-50%', x: '-50%' }}
+            exit={{ opacity: 0, scale: 0.95, y: '-50%', x: '-50%' }}
           >
-            {isRegistering ? 'Login here' : 'Register here'}
-          </span>
-        </p>
+            <div className="modal-header">
+              <h2 className="modal-title">{isRegistering ? "Register" : "Login"}</h2>
+              <button className="icon-btn" onClick={onClose}><X size={24}/></button>
+            </div>
 
-        <button
-          onClick={onClose}
-          style={{ marginTop: 12, width: '100%', padding: 8, background: '#f0f0f0', border: '1px solid #ccc', borderRadius: 4 }}
-        >
-          Close
-        </button>
-      </div>
-    </div>
+            {error && (
+              <div style={{ backgroundColor: 'var(--danger)', color: 'white', padding: '10px', borderRadius: '8px', marginBottom: '16px', fontSize: '0.9rem' }}>
+                {error}
+              </div>
+            )}
+
+            <div style={{ marginBottom: '12px', position: 'relative' }}>
+              <Mail size={18} style={{ position: 'absolute', top: '10px', left: '12px', color: 'var(--text-secondary)' }} />
+              <input
+                type="email"
+                placeholder="Email address"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="custom-input"
+                style={{ paddingLeft: '40px' }}
+              />
+            </div>
+
+            <div style={{ marginBottom: '20px', position: 'relative' }}>
+              <Lock size={18} style={{ position: 'absolute', top: '10px', left: '12px', color: 'var(--text-secondary)' }} />
+              <input
+                type="password"
+                placeholder="Password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="custom-input"
+                style={{ paddingLeft: '40px' }}
+              />
+            </div>
+
+            <button
+              onClick={handleEmailLogin}
+              className="btn-primary"
+              style={{ width: '100%', justifyContent: 'center', marginBottom: '12px', padding: '10px' }}
+            >
+              {isRegistering ? "Create Account" : "Sign In"}
+            </button>
+
+            <div style={{ textAlign: 'center', margin: '16px 0', color: 'var(--text-secondary)', fontSize: '0.9rem' }}>or</div>
+
+            <button
+              onClick={handleGoogleLogin}
+              className="btn-secondary"
+              style={{ width: '100%', justifyContent: 'center', marginBottom: '16px', padding: '10px', border: '1px solid var(--border-color)' }}
+            >
+              <img src="https://www.google.com/favicon.ico" alt="Google" style={{ width: '16px', height: '16px', marginRight: '8px' }} />
+              Sign in with Google
+            </button>
+
+            <p style={{ textAlign: 'center', fontSize: '0.9rem', color: 'var(--text-secondary)', margin: 0 }}>
+              {isRegistering ? "Already have an account?" : "New to FastCart?"}{" "}
+              <span
+                onClick={() => { setIsRegistering(!isRegistering); setError(""); }}
+                style={{ color: 'var(--accent-color)', cursor: 'pointer', fontWeight: 600 }}
+              >
+                {isRegistering ? "Login here" : "Register here"}
+              </span>
+            </p>
+          </motion.div>
+        </>
+      )}
+    </AnimatePresence>
   );
 };
 
