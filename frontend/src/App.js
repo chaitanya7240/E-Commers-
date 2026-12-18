@@ -5,13 +5,11 @@ import { signInWithPopup, signOut, signInWithEmailAndPassword } from 'firebase/a
 import { doc, getDoc, setDoc, collection, addDoc, getDocs, Timestamp } from 'firebase/firestore';
 import LoginModal from './LoginModal';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ShoppingCart, Heart, Search, Camera, User, Settings, LogOut, Package, RefreshCw, X, Menu, Sun, Moon, MapPin, Star } from 'lucide-react';
+import { ShoppingCart, Heart, Search, User, Settings, LogOut, Package, RefreshCw, X, Menu, Sun, Moon, MapPin, Star } from 'lucide-react';
 import './App.css';
 
 
 
-// 👉 Put your Clarifai API key here
-const CLARIFAI_API_KEY = '69060d7da28e4391986f1e97df36cf03';
 
 function App() {
   // ===== App State =====
@@ -38,8 +36,6 @@ function App() {
   const [showSettings, setShowSettings] = useState(false);
   const [location, setLocation] = useState('your area');
 
-  // Image scan
-  const [scannedImage, setScannedImage] = useState(null);
 
   // Replacement form
   const [showReplacementForm, setShowReplacementForm] = useState(false);
@@ -276,43 +272,6 @@ function App() {
     }
   };
 
-  // ===== Clarifai Image Scan -> updates search term =====
-  const scanProductImage = async (file) => {
-    const reader = new FileReader();
-    reader.onloadend = async () => {
-      const base64 = reader.result.split(',')[1];
-      setScannedImage(reader.result);
-      try {
-        const response = await fetch(
-          'https://api.clarifai.com/v2/models/aaa03c23b3724a16a56b629203edc62c/outputs',
-          {
-            method: 'POST',
-            headers: {
-              Authorization: `Key ${"69060d7da28e4391986f1e97df36cf03"}`,
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              inputs: [{ data: { image: { base64 } } }],
-            }),
-          }
-        );
-        const result = await response.json();
-        const concepts = result?.outputs?.[0]?.data?.concepts || [];
-        if (concepts.length > 0) {
-          const top = concepts[0].name;
-          setSearch(top);
-          alert(`🧠 Clarifai detected: ${top}`);
-        } else {
-          alert('No recognizable product found.');
-        }
-      } catch (error) {
-        console.error('Image scan error:', error);
-        alert('Image scan failed.');
-      }
-    };
-    reader.readAsDataURL(file);
-  };
-
   // ===== AI Personalization =====
   const localKey = user?.uid ? `prefs-${user.uid}` : 'prefs-guest';
 
@@ -475,7 +434,7 @@ function App() {
           <Package className="brand-icon" size={28} /> FastCart
         </div>
 
-        {/* Search & Upload */}
+        {/* Search */}
         <div className="search-container">
           <Search size={18} color="var(--text-secondary)" style={{marginRight: '8px'}} />
           <input
@@ -485,19 +444,6 @@ function App() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
-          <input
-            type="file"
-            id="image-upload"
-            accept="image/*"
-            style={{ display: 'none' }}
-            onChange={(e) => {
-              e.preventDefault();
-              if (e.target.files?.[0]) scanProductImage(e.target.files[0]);
-            }}
-          />
-          <label htmlFor="image-upload" style={{ cursor: 'pointer', display: 'flex', alignItems: 'center' }}>
-            <Camera size={20} color="var(--text-secondary)" className="icon-btn" style={{padding:0}}/>
-          </label>
         </div>
 
         <div className="nav-actions">
