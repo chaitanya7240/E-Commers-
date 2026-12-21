@@ -409,13 +409,15 @@ function App() {
   }, [sortedProducts, prefs]);
 
   const recommended = useMemo(() => {
+    // Keep filtered and sorted results together in the catalog.
+    if (sortBy !== 'default' || scoredProducts.length < products.length || scoredProducts.length <= 5) return [];
     const recs = [...scoredProducts]
       .sort((a, b) => b.score - a.score)
       .filter((x) => x.score > 0)
       .slice(0, 5)
       .map((x) => x.product);
     return recs;
-  }, [scoredProducts]);
+  }, [scoredProducts, products.length, sortBy]);
 
   const remainingAfterRecs = useMemo(() => {
     const recIds = new Set(recommended.map((r) => r.id));
@@ -564,7 +566,7 @@ function App() {
           )}
 
           {/* All Products */}
-          <h2 className="section-title"><Package size={24} color="var(--accent-color)"/> All Products</h2>
+          <h2 className="section-title"><Package size={24} color="var(--accent-color)"/> {search ? 'Search Results' : 'All Products'}</h2>
           {remainingAfterRecs.length === 0 ? (
             <p style={{ color: 'var(--text-secondary)' }}>No products found matching your criteria.</p>
           ) : (
