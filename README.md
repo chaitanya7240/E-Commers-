@@ -1,65 +1,30 @@
-# FastCart
+# Sanka Dimpu Sri Chaitanya · Java developer portfolio
 
-FastCart is a fast, responsive e-commerce web application featuring a React frontend and an Express Node.js backend. It includes modern integrations like Firebase for authentication and Clarifai.
+[Open portfolio](https://portfolio-ecru-tau-m4efwoxvmm.vercel.app/) · [LinkedIn](https://www.linkedin.com/in/sanka-dimpusri-chaitanya-aaa6ab27a) · [GitHub](https://github.com/chaitanya7240/)
 
-## Project Structure
+I’m a Computer Science and Engineering graduate focused on Java, SQL and web applications. This site connects my skills with projects you can try in a browser.
 
-This project is structured as a monorepo with separate directories for the client and server code:
+## Featured projects
 
-- `frontend/`: The React-based user interface.
-- `backend/`: The Node.js Express server that serves product data.
+| Project | What to try | Links |
+| --- | --- | --- |
+| PrepHire | Practise interviews, review answer feedback and check how a résumé matches a job description. | [Demo](https://ai-interviewer-dun-beta.vercel.app/) · [Source](https://github.com/chaitanya7240/AI-INTERVIEWER) |
+| FastCart | Explore a searchable catalog, filter by price and rating, and manage a shopping cart. | [Demo](https://fastcart-delta.vercel.app/) · [Source](https://github.com/chaitanya7240/E-Commers-/tree/fastcart-production) |
+| College Website | Browse courses, campus facilities and admissions information on mobile or desktop. | [Demo](https://chaitanya7240.github.io/college-web-apploication-/) · [Source](https://github.com/chaitanya7240/college-web-apploication-) |
 
-## Technologies Used
+## Explore the site
 
-**Frontend**
-- **React 18** (bootstrapped with Create React App)
-- **Framer Motion** for smooth UI animations
-- **Lucide React** for beautiful iconography
-- **Firebase** for backend services / authentication
-- **Clarifai Integration**
-- **Axios** for API requests
+- Move the pointer over the floating 3D stack. Select Java, React or SQL to open the matching skill area.
+- Switch themes. The browser remembers your choice.
+- Open **Résumé** and choose **Print / Save PDF** to keep a copy.
+- Use the keyboard or the mobile menu to navigate. The interface respects reduced-motion preferences.
 
-**Backend**
-- **Node.js**
-- **Express**
-- **CORS**
+## Run locally
 
-## Prerequisites
+Open [index.html](index.html) in a browser or run `python -m http.server 8000` from the project folder and visit [localhost:8000](http://localhost:8000). No package installation is required.
 
-- [Node.js](https://nodejs.org/) (v16 or higher recommended)
-- **npm** (comes with Node.js)
+The page uses HTML, CSS 3D transforms, inline SVG and JavaScript. Edit the project cards and résumé together in `index.html` when adding new work.
 
-## Getting Started
+## Deployment
 
-Follow these instructions to set up the project locally.
-
-### 1. Installation
-
-From the root `FastCart` directory, install all required dependencies for the root, frontend, and backend packages:
-
-```bash
-# Install root dependencies
-npm install
-
-# Install frontend dependencies
-npm install --prefix frontend
-
-# Install backend dependencies
-npm install --prefix backend
-```
-
-### 2. Running Locally
-
-You can manage the servers easily using the npm scripts defined in the root `package.json`.
-
-**Start the Backend Server** (runs on `http://localhost:5000`):
-```bash
-npm run start:backend
-```
-
-**Start the Frontend Development Server** (runs on `http://localhost:3000` by default):
-```bash
-npm run start
-```
-
-The frontend application uses a proxy (configured in `frontend/package.json`) to forward API requests to the backend on port 5000.
+The [portfolio production branch](https://github.com/chaitanya7240/E-Commers-/tree/portfolio-production) supplies the Vercel site. Its build publishes only the portfolio page. Keep that copy in sync with [the portfolio repository](https://github.com/chaitanya7240/portfolio). FastCart has a separate production branch.
