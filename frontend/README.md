@@ -1,70 +1,28 @@
-# Getting Started with Create React App
+# FastCart frontend
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+[Live storefront](https://fastcart-delta.vercel.app/) · [Full setup](https://github.com/chaitanya7240/E-Commers-/blob/fastcart-production/README.md) · [Production source](https://github.com/chaitanya7240/E-Commers-/tree/fastcart-production/frontend)
 
-## Available Scripts
+The React client displays products and manages search, filters, the cart and account interactions. Use the `fastcart-production` branch for the working storefront.
 
-In the project directory, you can run:
+## Development
 
-### `npm start`
+From the repository root, run `npm install`, then `npm start`. Visit [localhost:3000](http://localhost:3000). Run `npm run build` for a production build in `frontend/build`.
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+| File | Responsibility |
+| --- | --- |
+| [src/index.js](src/index.js) | Mount the React application |
+| [src/App.js](src/App.js) | Sample products, filtering, recommendations, cart and account workflows |
+| [src/App.css](src/App.css) | Responsive layouts, colors and themes |
+| [package.json](package.json) | Dependencies, scripts and development proxy |
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+The storefront reads sample data from `App.js`. The development proxy points to port 5000. To run the separate Express sample API, use `npm run start:backend` in another terminal at the repository root. Firebase handles authentication and order records. Use test accounts and keep private credentials out of browser code.
 
-### `npm test`
+## Manual checks
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+1. Search for **Sony**. A matching product should appear without an empty-state warning.
+2. Search for a nonexistent product and check the empty state.
+3. Clear the search, choose **Watches** and sort by ascending price. Check the whole list.
+4. Clear filters, add an item and check its quantity and total in the cart.
+5. Repeat at phone width and check that all filters are accessible.
 
-### `npm run build`
-
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
-
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
-
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
-
-### `npm run eject`
-
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
-
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
-
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
-
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
-
-## Learn More
-
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
-
-### Code Splitting
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
-
-### Analyzing the Bundle Size
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
-
-### Making a Progressive Web App
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+If the build cannot resolve `framer-motion` or `lucide-react`, verify the branch and reinstall dependencies from the repository root.
