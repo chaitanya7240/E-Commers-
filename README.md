@@ -1,65 +1,39 @@
-# FastCart
+# FastCart · React storefront
 
-FastCart is a fast, responsive e-commerce web application featuring a React frontend and an Express Node.js backend. It includes modern integrations like Firebase for authentication and Clarifai.
+[Visit FastCart](https://fastcart-delta.vercel.app/) · [Production code](https://github.com/chaitanya7240/E-Commers-/tree/fastcart-production) · [Frontend guide](https://github.com/chaitanya7240/E-Commers-/blob/fastcart-production/frontend/README.md)
 
-## Project Structure
+FastCart is a shopping demo with product search, category and price filters, ratings, sorting, a cart and order history. Search for **Sony**, clear the search, then sort **Watches** by price.
 
-This project is structured as a monorepo with separate directories for the client and server code:
+| Component | Purpose |
+| --- | --- |
+| React and React Scripts | Display the catalog and manage the cart and filters |
+| Framer Motion and Lucide React | Animate the interface and display icons |
+| Firebase Authentication and Firestore | Handle sign-in and order records |
+| Express | Serve a small [sample catalog](https://fastcart-delta.vercel.app/api/products) |
 
-- `frontend/`: The React-based user interface.
-- `backend/`: The Node.js Express server that serves product data.
+The storefront reads a built-in product list. The Express endpoint returns a separate sample dataset. Editing the API response alone will not change the storefront cards.
 
-## Technologies Used
+## Run locally
 
-**Frontend**
-- **React 18** (bootstrapped with Create React App)
-- **Framer Motion** for smooth UI animations
-- **Lucide React** for beautiful iconography
-- **Firebase** for backend services / authentication
-- **Clarifai Integration**
-- **Axios** for API requests
+Install Node.js and npm, then clone the version used by the live store.
 
-**Backend**
-- **Node.js**
-- **Express**
-- **CORS**
-
-## Prerequisites
-
-- [Node.js](https://nodejs.org/) (v16 or higher recommended)
-- **npm** (comes with Node.js)
-
-## Getting Started
-
-Follow these instructions to set up the project locally.
-
-### 1. Installation
-
-From the root `FastCart` directory, install all required dependencies for the root, frontend, and backend packages:
-
-```bash
-# Install root dependencies
+```sh
+git clone --branch fastcart-production https://github.com/chaitanya7240/E-Commers-.git
+cd E-Commers-
 npm install
-
-# Install frontend dependencies
-npm install --prefix frontend
-
-# Install backend dependencies
-npm install --prefix backend
+npm start
 ```
 
-### 2. Running Locally
+Open [the storefront](http://localhost:3000). To test the API, open another terminal in the same folder, run `npm run start:backend` and visit [GET /api/products](http://localhost:5000/api/products).
 
-You can manage the servers easily using the npm scripts defined in the root `package.json`.
+## Build and deploy
 
-**Start the Backend Server** (runs on `http://localhost:5000`):
-```bash
-npm run start:backend
-```
+Run `npm run build` from the repository root. The output is in `frontend/build`. On the shop branch, Vercel routes API requests to Express and page requests to React.
 
-**Start the Frontend Development Server** (runs on `http://localhost:3000` by default):
-```bash
-npm run start
-```
+| Branch | Purpose |
+| --- | --- |
+| `fastcart-production` | Live store and its Vercel configuration |
+| `portfolio-production` | Separate personal website |
+| `main` | Default repository branch |
 
-The frontend application uses a proxy (configured in `frontend/package.json`) to forward API requests to the backend on port 5000.
+Keep store changes on the shop branch. For an independent deployment, use your own Firebase project and access rules. Keep private service credentials out of client code. Image recognition is disabled. Use sample data when testing the demo.
